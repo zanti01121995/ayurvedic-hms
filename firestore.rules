@@ -1,0 +1,92 @@
+// ─── FIRESTORE SECURITY RULES ─────────────────────────────────────────────────
+// Deploy these rules in Firebase Console → Firestore → Rules
+// OR run: firebase deploy --only firestore:rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──────────────────────────────────────────────────────
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+
+    function isDoctor() {
+      return isAuthenticated() && (getUserRole() == 'doctor' || getUserRole() == 'admin');
+    }
+
+    function isPharmacist() {
+      return isAuthenticated() && (getUserRole() == 'pharmacist' || getUserRole() == 'admin');
+    }
+
+    function isStaff() {
+      return isAuthenticated() && getUserRole() in ['admin', 'doctor', 'pharmacist'];
+    }
+
+    // ── Users collection ──────────────────────────────────────────────────────
+    match /users/{userId} {
+      // Users can read their own profile; admins can read all
+      allow read:   if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      // Users can create their own profile on registration
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Only admins can update roles; users can update their own non-role fields
+      allow update: if isAuthenticated() && (
+        (request.auth.uid == userId && !('role' in request.resource.data.diff(resource.data).affectedKeys())) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ── Patients collection ───────────────────────────────────────────────────
+    match /patients/{patientId} {
+      allow read:   if isStaff();
+      allow create: if isDoctor();
+      allow update: if isDoctor();
+      allow delete: if isAdmin();
+    }
+
+    // ── Stock / Pharmacy Inventory ────────────────────────────────────────────
+    match /stock/{itemId} {
+      allow read:   if isStaff();
+      allow create: if isPharmacist();
+      allow update: if isPharmacist();
+      allow delete: if isAdmin();
+    }
+
+    // ── Sales records ─────────────────────────────────────────────────────────
+    match /sales/{saleId} {
+      allow read:   if isStaff();
+      allow create: if isPharmacist();
+      allow update: if isAdmin();         // Only admin can correct sales
+      allow delete: if isAdmin();
+    }
+
+    // ── Purchase Orders ───────────────────────────────────────────────────────
+    match /purchases/{poId} {
+      allow read:   if isStaff();
+      allow create: if isPharmacist();
+      allow update: if isPharmacist();   // For marking as received
+      allow delete: if isAdmin();
+    }
+
+    // ── Medicine Library (reference data) ────────────────────────────────────
+    match /medicineLibrary/{docId} {
+      allow read:   if isStaff();
+      allow write:  if isDoctor();       // Doctors can maintain the medicine library
+    }
+
+    // ── Therapy Library (reference data) ─────────────────────────────────────
+    match /therapyLibrary/{docId} {
+      allow read:   if isStaff();
+      allow write:  if isDoctor();
+    }
+  }
+}

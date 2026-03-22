@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@components/*": ["src/components/*"],
+      "@data/*":       ["src/data/*"],
+      "@hooks/*":      ["src/hooks/*"],
+      "@utils/*":      ["src/utils/*"],
+      "@context/*":    ["src/context/*"],
+      "@styles/*":     ["src/styles/*"]
+    },
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "target": "ESNext"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
